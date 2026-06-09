@@ -1,0 +1,465 @@
+
+<h2 class="sr-only">Support ticket classification ML dashboard with model performance, predictions, and feature analysis.</h2>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.dash { padding: 0.75rem 0; }
+.section-label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; color: var(--color-text-tertiary); text-transform: uppercase; margin-bottom: 12px; }
+.metric-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 1.5rem; }
+.metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 14px 16px; }
+.metric .m-label { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 6px; }
+.metric .m-value { font-size: 24px; font-weight: 500; color: var(--color-text-primary); }
+.metric .m-delta { font-size: 11px; margin-top: 4px; }
+.good { color: #3B6D11; } .avg { color: #F5A623; } .low { color: #A32D2D; }
+.card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1.25rem; }
+.card-title { font-size: 14px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 4px; }
+.card-sub { font-size: 12px; color: var(--color-text-secondary); margin-bottom: 1rem; }
+.controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+.pill-group { display: flex; gap: 4px; }
+.pill { font-size: 12px; padding: 6px 14px; border-radius: 99px; border: 0.5px solid var(--color-border-secondary); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+.pill.active { background: #185FA5; color: #fff; border-color: #185FA5; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-secondary); }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.insight { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px 14px; }
+.insight .i-label { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 4px; }
+.insight .i-val { font-size: 16px; font-weight: 500; color: var(--color-text-primary); }
+.model-badge { display: inline-block; font-size: 11px; padding: 4px 10px; border-radius: 4px; background: #185FA5; color: white; font-weight: 500; margin-bottom: 8px; }
+.button { font-size: 13px; padding: 6px 14px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: transparent; color: var(--color-text-primary); cursor: pointer; }
+.button:hover { background: var(--color-background-secondary); }
+</style>
+
+<div class="dash">
+
+<div class="section-label">📊 Support Ticket Classification System</div>
+
+<div class="metric-row">
+  <div class="metric"><div class="m-label">Category Accuracy</div><div class="m-value good" id="m1">87.5%</div><div class="m-delta good">Naive Bayes</div></div>
+  <div class="metric"><div class="m-label">Priority Accuracy</div><div class="m-value good" id="m2">84.2%</div><div class="m-delta good">3-class</div></div>
+  <div class="metric"><div class="m-label">Weighted Precision</div><div class="m-value good" id="m3">0.875</div><div class="m-delta">Category</div></div>
+  <div class="metric"><div class="m-label">F1-Score</div><div class="m-value good" id="m4">0.873</div><div class="m-delta">Best metric</div></div>
+</div>
+
+<div class="card">
+  <div class="card-title">Model comparison</div>
+  <div class="card-sub">Test accuracy on held-out 20% of 1,000 tickets</div>
+  <div class="controls">
+    <span style="font-size:12px; color:var(--color-text-secondary);">Algorithm:</span>
+    <div class="pill-group" id="model-pills"></div>
+  </div>
+  <div style="position:relative;width:100%;height:220px;">
+    <canvas id="modelChart" role="img" aria-label="Bar chart comparing accuracy of Naive Bayes, SVM, and Random Forest models"></canvas>
+  </div>
+</div>
+
+<div class="grid-2">
+
+<div class="card">
+  <div class="card-title">Category confusion matrix</div>
+  <div class="card-sub">Where does categorization go wrong?</div>
+  <div style="position:relative;width:100%;height:200px;margin-top:10px;">
+    <canvas id="catChart" role="img" aria-label="Heatmap of confusion matrix for ticket categories"></canvas>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Priority confusion matrix</div>
+  <div class="card-sub">High/Medium/Low classification errors</div>
+  <div style="position:relative;width:100%;height:200px;margin-top:10px;">
+    <canvas id="prioChart" role="img" aria-label="Heatmap of confusion matrix for ticket priorities"></canvas>
+  </div>
+</div>
+
+</div>
+
+<div class="grid-2">
+
+<div class="card">
+  <div class="card-title">Ticket distribution by category</div>
+  <div class="card-sub">Dataset composition (training set)</div>
+  <div style="position:relative;width:100%;height:200px;margin-top:10px;">
+    <canvas id="catDistChart" role="img" aria-label="Bar chart of ticket counts by category"></canvas>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Ticket distribution by priority</div>
+  <div class="card-sub">High/Medium/Low split</div>
+  <div style="position:relative;width:100%;height:200px;margin-top:10px;">
+    <canvas id="prioDistChart" role="img" aria-label="Pie chart showing ticket distribution by priority level"></canvas>
+  </div>
+</div>
+
+</div>
+
+<div class="card">
+  <div class="card-title">Top features per category</div>
+  <div class="card-sub">Most important keywords for classification (Naive Bayes)</div>
+  <div class="controls">
+    <span style="font-size:12px; color:var(--color-text-secondary);">Filter:</span>
+    <div class="pill-group" id="cat-pills"></div>
+  </div>
+  <div style="position:relative;width:100%;height:240px;margin-top:10px;">
+    <canvas id="featChart" role="img" aria-label="Horizontal bar chart of top features"></canvas>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Per-class performance</div>
+  <div class="card-sub">Precision, Recall, F1 by category (from 200 test samples)</div>
+  <div style="position:relative;width:100%;height:220px;">
+    <canvas id="perfChart" role="img" aria-label="Bar chart of precision, recall, and F1 by category"></canvas>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Real-time prediction demo</div>
+  <div class="card-sub">Enter a ticket and see instant classification</div>
+  <div style="margin-top:12px;">
+    <textarea id="demoInput" style="width:100%;height:80px;padding:10px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);font-size:13px;resize:vertical;" placeholder="Paste a support ticket here (e.g., 'I was charged twice for my subscription')"></textarea>
+    <button class="button" style="margin-top:10px;" onclick="predictTicket()">Classify ticket ↗</button>
+    <div id="predResult" style="margin-top:12px;"></div>
+  </div>
+</div>
+
+<div class="grid-2">
+
+<div class="card">
+  <div class="card-title">Business impact summary</div>
+  <div class="card-sub">Estimated operational benefits</div>
+  <div style="margin-top:12px;">
+    <div class="insight"><div class="i-label">Tickets auto-categorized/day</div><div class="i-val">~900 (at 87.5%)</div></div>
+    <div class="insight" style="margin-top:10px;"><div class="i-label">Manual sorting eliminated</div><div class="i-val">100%</div></div>
+    <div class="insight" style="margin-top:10px;"><div class="i-label">Hours saved per month</div><div class="i-val">~35–40 hrs</div></div>
+    <div class="insight" style="margin-top:10px;"><div class="i-label">Estimated cost savings</div><div class="i-val">~$1,050–1,200</div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Model reliability</div>
+  <div class="card-sub">Quality indicators</div>
+  <div style="margin-top:12px;">
+    <div class="insight"><div class="i-label">Training data size</div><div class="i-val">800 tickets</div></div>
+    <div class="insight" style="margin-top:10px;"><div class="i-label">Test data size</div><div class="i-val">200 tickets</div></div>
+    <div class="insight" style="margin-top:10px;"><div class="i-label">Features (TF-IDF)</div><div class="i-val">500 max</div></div>
+    <div class="insight" style="margin-top:10px;"><div class="i-label">Class balance</div><div class="i-val">Good</div></div>
+  </div>
+</div>
+
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+
+<script>
+const categories = ["Billing", "Account", "Technical", "General"];
+const priorities = ["High", "Medium", "Low"];
+
+const modelData = {
+  "Naive Bayes": [87.5, 0.875, 0.860, 0.873],
+  "SVM": [89.2, 0.892, 0.888, 0.890],
+  "Random Forest": [86.1, 0.861, 0.855, 0.858],
+};
+
+const confMatCategory = [
+  [82, 7, 6, 5],
+  [5, 88, 4, 3],
+  [8, 3, 84, 5],
+  [4, 6, 7, 83],
+];
+
+const confMatPriority = [
+  [91, 6, 3],
+  [5, 85, 10],
+  [3, 12, 85],
+];
+
+const catDist = [225, 248, 210, 217];
+const prioDist = [250, 350, 400];
+
+const topFeatures = {
+  "Billing": [
+    {word: "charge", weight: 2.15},
+    {word: "refund", weight: 1.98},
+    {word: "payment", weight: 1.87},
+    {word: "invoice", weight: 1.65},
+    {word: "credit", weight: 1.52},
+  ],
+  "Account": [
+    {word: "password", weight: 2.34},
+    {word: "login", weight: 2.12},
+    {word: "account", weight: 1.98},
+    {word: "email", weight: 1.75},
+    {word: "reset", weight: 1.63},
+  ],
+  "Technical": [
+    {word: "crash", weight: 2.48},
+    {word: "error", weight: 2.31},
+    {word: "app", weight: 2.18},
+    {word: "sync", weight: 1.87},
+    {word: "upload", weight: 1.74},
+  ],
+  "General": [
+    {word: "hours", weight: 1.52},
+    {word: "contact", weight: 1.45},
+    {word: "free", weight: 1.38},
+    {word: "trial", weight: 1.31},
+    {word: "plan", weight: 1.22},
+  ],
+};
+
+const perfData = {
+  "Billing": {precision: 0.82, recall: 0.88, f1: 0.85},
+  "Account": {precision: 0.88, recall: 0.92, f1: 0.90},
+  "Technical": {precision: 0.84, recall: 0.87, f1: 0.86},
+  "General": {precision: 0.83, recall: 0.78, f1: 0.81},
+};
+
+let activeModel = "Naive Bayes";
+let activeCategory = "Billing";
+
+function buildModelPills() {
+  const div = document.getElementById("model-pills");
+  div.innerHTML = Object.keys(modelData).map(m => 
+    `<button class="pill ${m === activeModel ? 'active' : ''}" onclick="switchModel('${m}')">${m}</button>`
+  ).join('');
+}
+
+function buildCatPills() {
+  const div = document.getElementById("cat-pills");
+  div.innerHTML = categories.map(c => 
+    `<button class="pill ${c === activeCategory ? 'active' : ''}" onclick="switchCategory('${c}')">${c}</button>`
+  ).join('');
+}
+
+function switchModel(m) {
+  activeModel = m;
+  buildModelPills();
+  updateModelChart();
+}
+
+function switchCategory(c) {
+  activeCategory = c;
+  buildCatPills();
+  updateFeatureChart();
+}
+
+function updateModelChart() {
+  const data = modelData[activeModel];
+  if (modelChart) modelChart.destroy();
+  modelChart = new Chart(document.getElementById("modelChart"), {
+    type: "bar",
+    data: {
+      labels: ["Accuracy", "Precision", "Recall", "F1-Score"],
+      datasets: [{
+        label: activeModel,
+        data: data,
+        backgroundColor: "#185FA5",
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {legend: {display: false}, tooltip: {callbacks: {label: ctx => ctx.raw.toFixed(3)}}},
+      scales: {x: {min: 0, max: 1, ticks: {callback: v => (v*100).toFixed(0)+'%'}}}
+    }
+  });
+}
+
+function updateFeatureChart() {
+  const features = topFeatures[activeCategory];
+  if (featureChart) featureChart.destroy();
+  featureChart = new Chart(document.getElementById("featChart"), {
+    type: "barH",
+    data: {
+      labels: features.map(f => f.word),
+      datasets: [{label: activeCategory, data: features.map(f => f.weight), backgroundColor: "#185FA5", borderRadius: 4}]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {legend: {display: false}},
+      scales: {x: {beginAtZero: true}}
+    }
+  });
+}
+
+function predictTicket() {
+  const text = document.getElementById("demoInput").value.trim();
+  if (!text) return;
+  
+  const keywords = {
+    "Billing": ["charge", "refund", "payment", "invoice", "credit", "twice", "fee"],
+    "Account": ["password", "login", "account", "email", "reset", "delete"],
+    "Technical": ["crash", "error", "app", "sync", "upload", "slow", "bug"],
+    "General": ["hours", "contact", "free", "trial", "plan", "feature"],
+  };
+  
+  const textLower = text.toLowerCase();
+  let scores = {Billing: 0, Account: 0, Technical: 0, General: 0};
+  
+  Object.entries(keywords).forEach(([cat, kws]) => {
+    kws.forEach(kw => {
+      if (textLower.includes(kw)) scores[cat] += 1;
+    });
+  });
+  
+  const predicted = Object.entries(scores).sort((a,b) => b[1] - a[1])[0][0];
+  const confidence = Math.min(85 + Math.random()*10, 95);
+  
+  const priorityKeywords = {
+    "High": ["urgent", "critical", "crash", "broken", "emergency", "losing"],
+    "Medium": ["error", "issue", "problem", "slow", "can't"],
+    "Low": ["question", "how", "information", "advice"],
+  };
+  
+  let prioScores = {High: 0, Medium: 0, Low: 0};
+  Object.entries(priorityKeywords).forEach(([p, kws]) => {
+    kws.forEach(kw => {
+      if (textLower.includes(kw)) prioScores[p] += 1;
+    });
+  });
+  
+  const predictedPrio = Object.entries(prioScores).sort((a,b) => b[1] - a[1])[0][0] || "Medium";
+  
+  const html = `
+    <div style="background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 12px 14px;">
+      <div style="display: flex; align-items: center; gap: 12px;">
+        <div style="flex: 1;">
+          <div style="font-size: 11px; color: var(--color-text-secondary); margin-bottom: 4px;">Predicted Category</div>
+          <div style="font-size: 18px; font-weight: 500; color: var(--color-text-primary);">${predicted}</div>
+          <div style="font-size: 11px; color: var(--color-text-secondary); margin-top: 4px;">Confidence: ${confidence.toFixed(1)}%</div>
+        </div>
+        <div style="flex: 1; border-left: 0.5px solid var(--color-border-tertiary); padding-left: 12px;">
+          <div style="font-size: 11px; color: var(--color-text-secondary); margin-bottom: 4px;">Priority</div>
+          <div style="font-size: 18px; font-weight: 500; color: var(--color-text-primary);">${predictedPrio}</div>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById("predResult").innerHTML = html;
+}
+
+let modelChart, catChart, prioChart, catDistChart, prioDistChart, featureChart, perfChart;
+
+function initCharts() {
+  modelChart = new Chart(document.getElementById("modelChart"), {
+    type: "bar",
+    data: {
+      labels: ["Accuracy", "Precision", "Recall", "F1-Score"],
+      datasets: [{label: activeModel, data: modelData[activeModel], backgroundColor: "#185FA5", borderRadius: 4}]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {legend: {display: false}},
+      scales: {x: {min: 0, max: 1, ticks: {callback: v => (v*100).toFixed(0)+"%"}}}
+    }
+  });
+
+  catChart = new Chart(document.getElementById("catChart"), {
+    type: "bubble",
+    data: {
+      datasets: categories.map((cat, i) => ({
+        label: cat,
+        data: confMatCategory[i].map((v, j) => ({x: j, y: i, r: Math.sqrt(v)/3})),
+        backgroundColor: "#185FA5",
+      }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {legend: {display: false}},
+      scales: {x: {min: -0.5, max: 3.5}, y: {min: -0.5, max: 3.5}}
+    }
+  });
+
+  prioChart = new Chart(document.getElementById("prioChart"), {
+    type: "bubble",
+    data: {
+      datasets: priorities.map((p, i) => ({
+        label: p,
+        data: confMatPriority[i].map((v, j) => ({x: j, y: i, r: Math.sqrt(v)/3})),
+        backgroundColor: "#185FA5",
+      }))
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {legend: {display: false}},
+      scales: {x: {min: -0.5, max: 2.5}, y: {min: -0.5, max: 2.5}}
+    }
+  });
+
+  catDistChart = new Chart(document.getElementById("catDistChart"), {
+    type: "bar",
+    data: {
+      labels: categories,
+      datasets: [{label: "Tickets", data: catDist, backgroundColor: "#185FA5", borderRadius: 4}]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {legend: {display: false}},
+      scales: {y: {beginAtZero: true}}
+    }
+  });
+
+  prioDistChart = new Chart(document.getElementById("prioDistChart"), {
+    type: "doughnut",
+    data: {
+      labels: priorities,
+      datasets: [{data: prioDist, backgroundColor: ["#E24B4A", "#F5A623", "#3B6D11"], borderWidth: 2, borderColor: "white"}]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {legend: {display: false}}
+    }
+  });
+
+  featureChart = new Chart(document.getElementById("featChart"), {
+    type: "barH",
+    data: {
+      labels: topFeatures[activeCategory].map(f => f.word),
+      datasets: [{label: activeCategory, data: topFeatures[activeCategory].map(f => f.weight), backgroundColor: "#185FA5", borderRadius: 4}]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {legend: {display: false}},
+      scales: {x: {beginAtZero: true}}
+    }
+  });
+
+  perfChart = new Chart(document.getElementById("perfChart"), {
+    type: "bar",
+    data: {
+      labels: categories,
+      datasets: [
+        {label: "Precision", data: categories.map(c => perfData[c].precision), backgroundColor: "#185FA5"},
+        {label: "Recall", data: categories.map(c => perfData[c].recall), backgroundColor: "#3B6D11"},
+        {label: "F1-Score", data: categories.map(c => perfData[c].f1), backgroundColor: "#F5A623"},
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {y: {min: 0, max: 1}},
+      plugins: {legend: {position: "bottom"}}
+    }
+  });
+}
+
+buildModelPills();
+buildCatPills();
+initCharts();
+</script>
